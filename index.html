@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hokkaido Family Trip</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f0f7ff; /* 延伸自冰雪藍底色 */
+            color: #2c3e50;
+            user-select: none;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .banner-mask {
+            mask-image: linear-gradient(to bottom, black 80%, transparent 100%);
+        }
+        /* 日系極簡動畫 */
+        .fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
+        .fade-enter-from, .fade-leave-to { opacity: 0; }
+        
+        /* 頁首圓弧銜接 */
+        .content-up {
+            margin-top: -30px;
+            border-radius: 30px 30px 0 0;
+            background: #f0f7ff;
+            position: relative;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app" class="max-w-md mx-auto min-h-screen shadow-2xl relative overflow-x-hidden">
+    
+    <header class="relative h-[250px] w-full overflow-hidden">
+        <img src="XXX" alt="Banner" class="w-full h-full object-cover">
+        
+        <div class="absolute bottom-10 right-4 flex space-x-2 z-20">
+            <button @click="activeTab = 'schedule'" :class="tabClass('schedule')">
+                <i data-lucide="map-pin" class="w-5 h-5"></i>
+            </button>
+            <button @click="activeTab = 'info'" :class="tabClass('info')">
+                <i data-lucide="info" class="w-5 h-5"></i>
+            </button>
+            <button @click="activeTab = 'shopping'" :class="tabClass('shopping')">
+                <i data-lucide="shopping-basket" class="w-5 h-5"></i>
+            </button>
+            <button @click="activeTab = 'expense'" :class="tabClass('expense')">
+                <i data-lucide="circle-dollar-sign" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </header>
+
+    <main class="content-up px-4 pt-6 pb-24 min-h-screen">
+        
+        <div v-if="activeTab === 'schedule'">
+            <div class="mb-4 p-4 bg-white/60 rounded-2xl flex items-center justify-between border border-blue-100">
+                <div>
+                    <p class="text-xs text-blue-400">Hokkaido, JP</p>
+                    <p class="text-sm font-medium">今日天氣：{{ weather.temp }}°C (體感 {{ weather.feel }}°C)</p>
+                </div>
+                <div class="flex items-center text-blue-500">
+                    <i :data-lucide="weather.icon" class="w-8 h-8 mr-2"></i>
+                    <span class="text-lg font-bold">{{ weather.desc }}</span>
+                </div>
+            </div>
+
+            <div class="flex space-x-4 overflow-x-auto hide-scrollbar mb-6 py-2">
+                <div v-for="date in dates" :key="date.day" 
+                     @click="selectedDate = date.day"
+                     :class="['flex-shrink-0 w-14 h-16 rounded-2xl flex flex-col items-center justify-center transition-all', 
+                              selectedDate === date.day ? 'bg-blue-500 text-white shadow-lg scale-110' : 'bg-white text-blue-300']">
+                    <span class="text-[10px] uppercase font-bold">{{ date.week }}</span>
+                    <span class="text-lg font-bold">{{ date.day }}</span>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <div v-for="(item, index) in filteredSchedule" :key="item.id" class="relative">
+                    <div v-if="index > 0" class="flex items-center ml-8 my-2 text-xs text-blue-400">
+                        <i :data-lucide="item.transportMode" class="w-3 h-3 mr-1"></i>
+                        <span>約 {{ item.travelTime }} 分鐘</span>
+                    </div>
+
+                    <div v-if="item.type === '航班'" class="bg-blue-600 text-white p-4 rounded-2xl shadow-md">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-light">{{ item.flightNo }}</span>
+                            <i data-lucide="plane" class="w-4 h-4"></i>
+                        </div>
+                        <div class="flex justify-between items-center text-xl font-bold">
+                            <span>{{ item.dep }}</span>
+                            <div class="h-[1px] flex-1 mx-4 bg-blue-300 relative">
+                                <div class="absolute -top-1 left-1/2 -translate-x-1/2 bg-blue-600 px-1 text-[8px]">3h 40m</div>
+                            </div>
+                            <span>{{ item.arr }}</span>
+                        </div>
+                    </div>
+
+                    <div v-else class="bg-white p-4 rounded-2xl shadow-sm border border-blue-50 flex items-start space-x-3" @click="openNav(item.address)">
+                        <div class="bg-blue-50 p-2 rounded-xl text-blue-500">
+                            <i :data-lucide="getCategoryIcon(item.type)" class="w-5 h-5"></i>
+                        </div>
+                        <div class="flex-1">
+                            <h3 class="font-bold text-gray-800">{{ item.name }}</h3>
+                            <div class="text-[10px] text-gray-400 mt-1 flex space-x-2">
+                                <span><i data-lucide="clock" class="w-3 h-3 inline"></i> {{ item.time }}</span>
+                                <span v-if="item.price"><i data-lucide="ticket" class="w-3 h-3 inline"></i> ¥{{ item.price }}</span>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-2">{{ item.note }}</p>
+                        </div>
+                        <i data-lucide="navigation" class="w-5 h-5 text-blue-300 mt-1"></i>
+                    </div>
+                </div>
+            </div>
+            
+            <button class="fixed bottom-6 right-6 w-14 h-14 bg-blue-500 text-white rounded-full shadow-xl flex items-center justify-center z-50">
+                <i data-lucide="plus" class="w-8 h-8"></i>
+            </button>
+        </div>
+
+        <div v-if="activeTab === 'info'" class="space-y-6">
+            <div class="bg-white p-5 rounded-3xl shadow-sm">
+                <h3 class="text-sm font-bold mb-4 text-blue-500">即時匯率換算 (TWD/JPY)</h3>
+                <div class="flex items-center space-x-4">
+                    <div class="flex-1">
+                        <label class="text-[10px] text-gray-400">日幣 JPY</label>
+                        <input type="number" v-model="jpyInput" class="w-full border-b border-blue-100 py-1 outline-none text-lg">
+                    </div>
+                    <i data-lucide="arrow-right-left" class="w-5 h-5 text-blue-200 mt-4"></i>
+                    <div class="flex-1">
+                        <label class="text-[10px] text-gray-400">台幣 TWD</label>
+                        <div class="text-lg py-1 border-b border-transparent">{{ (jpyInput * 0.21).toFixed(0) }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div class="bg-red-50 p-4 rounded-2xl border border-red-100 text-red-600">
+                    <i data-lucide="phone-call" class="w-5 h-5 mb-2"></i>
+                    <p class="text-xs">警察局</p>
+                    <p class="font-bold text-lg">110</p>
+                </div>
+                <div class="bg-orange-50 p-4 rounded-2xl border border-orange-100 text-orange-600">
+                    <i data-lucide="ambulance" class="w-5 h-5 mb-2"></i>
+                    <p class="text-xs">救護車</p>
+                    <p class="font-bold text-lg">119</p>
+                </div>
+            </div>
+        </div>
+
+        <div v-if="activeTab === 'shopping'" class="text-center text-gray-400 py-10">
+            <i data-lucide="shopping-bag" class="w-12 h-12 mx-auto mb-2 opacity-20"></i>
+            <p>購物清單功能開發中...</p>
+        </div>
+        
+        <div v-if="activeTab === 'expense'" class="text-center text-gray-400 py-10">
+            <i data-lucide="wallet" class="w-12 h-12 mx-auto mb-2 opacity-20"></i>
+            <p>花費記錄功能開發中...</p>
+        </div>
+
+    </main>
+</div>
+
+<script>
+    const { createApp, ref, computed, onMounted, nextTick } = Vue;
+
+    createApp({
+        setup() {
+            const activeTab = ref('schedule');
+            const selectedDate = ref(6);
+            const jpyInput = ref(1000);
+
+            const weather = ref({
+                temp: -2,
+                feel: -5,
+                icon: 'cloud-snow',
+                desc: '下雪'
+            });
+
+            const dates = [
+                { week: 'Fri', day: 6 },
+                { week: 'Sat', day: 7 },
+                { week: 'Sun', day: 8 },
+                { week: 'Mon', day: 9 },
+                { week: 'Tue', day: 10 },
+            ];
+
+            const scheduleData = ref([
+                { id: 1, day: 6, type: '航班', dep: 'TPE', arr: 'CTS', flightNo: 'JX800', transportMode: 'plane' },
+                { id: 2, day: 6, type: '租車', name: '日產租車 新千歲支店', time: '14:30', travelTime: 20, transportMode: 'bus', address: 'New Chitose Airport Rental Car Area', note: '確認租車預約代碼：ABC12345' },
+                { id: 3, day: 6, type: '景點', name: '支笏湖', time: '16:00', travelTime: 45, transportMode: 'car', address: 'Lake Shikotsu', price: 0, note: '看晚霞非常美' },
+                { id: 4, day: 6, type: '住宿', name: '第一親水館', time: '18:30', travelTime: 10, transportMode: 'car', address: 'Shikotsu Kohan', note: '含早晚餐' },
+            ]);
+
+            const filteredSchedule = computed(() => {
+                return scheduleData.value.filter(item => item.day === selectedDate.value);
+            });
+
+            const tabClass = (tab) => {
+                return `p-3 rounded-2xl shadow-lg transition-all ${
+                    activeTab.value === tab ? 'bg-blue-500 text-white scale-110' : 'bg-white/90 text-blue-400'
+                }`;
+            };
+
+            const getCategoryIcon = (type) => {
+                const map = { '景點': 'camera', '住宿': 'home', '美食': 'utensils-crosslines', '租車': 'car', '航班': 'plane' };
+                return map[type] || 'map-pin';
+            };
+
+            const openNav = (addr) => {
+                if(!addr) return;
+                window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addr)}`, '_blank');
+            };
+
+            onMounted(() => {
+                lucide.createIcons();
+            });
+
+            // 監控 tab 切換後重新渲染 Icon
+            Vue.watch(activeTab, () => {
+                nextTick(() => lucide.createIcons());
+            });
+
+            return {
+                activeTab, selectedDate, dates, scheduleData, filteredSchedule, 
+                tabClass, getCategoryIcon, openNav, weather, jpyInput
+            };
+        }
+    }).mount('#app');
+</script>
+</body>
+</html>
